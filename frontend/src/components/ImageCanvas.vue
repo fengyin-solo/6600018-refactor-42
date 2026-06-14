@@ -1,20 +1,20 @@
 <template>
   <div class="relative w-full h-full" @mousedown="startDrag" @mousemove="onDrag" @mouseup="endDrag">
     <!-- Image -->
-    <img v-if="store.currentDoc?.imageUrl" :src="store.currentDoc.imageUrl"
+    <img v-if="docStore.currentDoc?.imageUrl" :src="docStore.currentDoc.imageUrl"
       class="absolute inset-0 w-full h-full object-contain" ref="imgRef" />
     <!-- Placeholder canvas for mock -->
     <canvas v-else ref="mockCanvas" class="w-full h-full" />
 
     <!-- OCR Bounding Boxes -->
     <svg class="absolute inset-0 w-full h-full pointer-events-none">
-      <g v-for="r in store.currentDoc?.results || []" :key="r.id">
+      <g v-for="r in docStore.currentDoc?.results || []" :key="r.id">
         <rect :x="r.bbox[0]" :y="r.bbox[1]" :width="r.bbox[2]" :height="r.bbox[3]"
           fill="none" stroke="rgba(251,191,36,0.6)" stroke-width="2" />
         <text :x="r.bbox[0]" :y="r.bbox[1] - 5" fill="#fbbf24" font-size="12">{{ r.text }}</text>
       </g>
       <!-- Annotations -->
-      <g v-for="a in store.currentDoc?.annotations || []" :key="a.id">
+      <g v-for="a in docStore.currentDoc?.annotations || []" :key="a.id">
         <rect :x="a.bbox[0]" :y="a.bbox[1]" :width="a.bbox[2]" :height="a.bbox[3]"
           fill="rgba(59,130,246,0.15)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="5,5" />
         <text :x="a.bbox[0]" :y="a.bbox[1] - 5" fill="#3b82f6" font-size="11">{{ a.label }}</text>
@@ -28,9 +28,11 @@
 
 <script setup lang="ts">
 import { ref, onMounted, reactive } from 'vue'
-import { useOcrStore } from '../store/ocr'
+import { useDocumentStore } from '../store/document'
+import { useAnnotationStore } from '../store/annotation'
 
-const store = useOcrStore()
+const docStore = useDocumentStore()
+const annotationStore = useAnnotationStore()
 const mockCanvas = ref<HTMLCanvasElement | null>(null)
 const imgRef = ref<HTMLImageElement | null>(null)
 const dragging = ref(false)
@@ -92,6 +94,6 @@ function endDrag(e: MouseEvent) {
   dragging.value = false
   const label = prompt('标注标签（如：章节/段落/异体字）') || 'region'
   const content = prompt('标注内容') || ''
-  store.addAnnotation('region', [dragRect.x, dragRect.y, dragRect.w, dragRect.h], label, content)
+  annotationStore.addAnnotation('region', [dragRect.x, dragRect.y, dragRect.w, dragRect.h], label, content)
 }
 </script>

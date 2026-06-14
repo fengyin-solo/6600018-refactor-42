@@ -11,16 +11,16 @@
         </label>
       </div>
 
-      <button @click="store.loadMockDocument()" class="bg-gray-800 py-2 rounded text-sm hover:bg-gray-700">
+      <button @click="docStore.loadMockDocument()" class="bg-gray-800 py-2 rounded text-sm hover:bg-gray-700">
         加载示例文档
       </button>
 
       <!-- Search -->
       <div>
-        <input v-model="store.searchQuery" @input="store.searchInDocuments(store.searchQuery)"
+        <input v-model="searchStore.searchQuery" @input="searchStore.searchInDocuments(searchStore.searchQuery)"
           placeholder="全文检索..." class="w-full bg-gray-800 rounded px-3 py-2 text-sm" />
-        <div v-if="store.searchResults.length" class="mt-1 space-y-1">
-          <div v-for="r in store.searchResults" :key="r.id" class="bg-gray-800 rounded p-1 text-xs">
+        <div v-if="searchStore.searchResults.length" class="mt-1 space-y-1">
+          <div v-for="r in searchStore.searchResults" :key="r.id" class="bg-gray-800 rounded p-1 text-xs">
             {{ r.text }} <span class="text-gray-500">{{ (r.confidence * 100).toFixed(0) }}%</span>
           </div>
         </div>
@@ -28,9 +28,9 @@
 
       <!-- Document list -->
       <div class="flex-1 overflow-y-auto space-y-1">
-        <div v-for="d in store.documents" :key="d.id" @click="store.currentDoc = d"
+        <div v-for="d in docStore.documents" :key="d.id" @click="docStore.setCurrentDoc(d)"
           class="bg-gray-800 rounded p-2 cursor-pointer text-sm"
-          :class="store.currentDoc?.id === d.id ? 'ring-1 ring-amber-500' : ''">
+          :class="docStore.currentDoc?.id === d.id ? 'ring-1 ring-amber-500' : ''">
           {{ d.name }}
           <div class="text-xs text-gray-500">{{ d.results.length }} 行识别</div>
         </div>
@@ -44,7 +44,7 @@
 
     <!-- Center: Image + OCR overlay -->
     <div class="flex-1 relative bg-gray-950 overflow-hidden">
-      <ImageCanvas v-if="store.currentDoc" />
+      <ImageCanvas v-if="docStore.currentDoc" />
       <div v-else class="flex items-center justify-center h-full text-gray-600">
         请上传古籍图片或加载示例文档
       </div>
@@ -53,8 +53,8 @@
     <!-- Right: OCR results & annotations -->
     <div class="w-80 bg-gray-900 p-4 flex flex-col gap-3 border-l border-gray-800 overflow-y-auto">
       <h3 class="text-amber-300 font-bold text-sm">OCR 识别结果</h3>
-      <div v-if="store.currentDoc" class="space-y-2">
-        <div v-for="r in store.currentDoc.results" :key="r.id"
+      <div v-if="docStore.currentDoc" class="space-y-2">
+        <div v-for="r in docStore.currentDoc.results" :key="r.id"
           class="bg-gray-800 rounded p-2 text-sm">
           <div class="flex justify-between">
             <span class="text-white font-medium">{{ r.text }}</span>
@@ -64,7 +64,7 @@
             </span>
           </div>
           <div class="text-xs text-gray-400 mt-1">
-            简体: {{ store.convertVariant(r.text) }}
+            简体: {{ convertVariant(r.text) }}
           </div>
           <input v-model="r.corrected" placeholder="人工校正..."
             class="w-full bg-gray-700 rounded px-2 py-1 text-xs mt-1" />
@@ -72,13 +72,13 @@
       </div>
 
       <h3 class="text-amber-300 font-bold text-sm mt-4">标注列表</h3>
-      <div v-if="store.currentDoc" class="space-y-1">
-        <div v-for="a in store.currentDoc.annotations" :key="a.id"
+      <div v-if="docStore.currentDoc" class="space-y-1">
+        <div v-for="a in docStore.currentDoc.annotations" :key="a.id"
           class="bg-gray-800 rounded p-2 text-xs flex justify-between">
           <span>[{{ a.type }}] {{ a.label }}: {{ a.content }}</span>
-          <button @click="store.removeAnnotation(a.id)" class="text-red-400 hover:underline">删除</button>
+          <button @click="annotationStore.removeAnnotation(a.id)" class="text-red-400 hover:underline">删除</button>
         </div>
-        <div v-if="!store.currentDoc.annotations.length" class="text-gray-600 text-xs">
+        <div v-if="!docStore.currentDoc.annotations.length" class="text-gray-600 text-xs">
           在图片上拖拽框选区域添加标注
         </div>
       </div>
@@ -87,24 +87,29 @@
 </template>
 
 <script setup lang="ts">
-import { useOcrStore } from './store/ocr'
+import { useDocumentStore } from './store/document'
+import { useAnnotationStore } from './store/annotation'
+import { useSearchStore } from './store/search'
+import { convertVariant } from './utils/variant'
 import ImageCanvas from './components/ImageCanvas.vue'
 
-const store = useOcrStore()
+const docStore = useDocumentStore()
+const annotationStore = useAnnotationStore()
+const searchStore = useSearchStore()
 
 function onUpload(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) store.uploadAndOCR(file)
+  if (file) docStore.uploadAndOCR(file)
 }
 
 function doExport() {
-  const tei = store.exportTEI()
+  const tei = docStore.exportTEI()
   if (!tei) return
   const blob = new Blob([tei], { type: 'application/xml' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${store.currentDoc?.name || 'export'}.xml`
+  a.download = `${docStore.currentDoc?.name || 'export'}.xml`
   a.click()
   URL.revokeObjectURL(url)
 }
